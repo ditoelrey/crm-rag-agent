@@ -196,8 +196,3 @@ def footer(answer) -> str:
     if answer.generation_ms:
         bits.append(f"генерирање {answer.generation_ms / 1000:.1f} s")
     return "\n\n`" + " · ".join(bits) + "`"
-
-
-def compose(answer) -> str:
-    """The full message body for one answer, without the element pairing."""
-    return prepare(answer)[0]

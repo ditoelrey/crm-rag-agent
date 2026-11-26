@@ -28,3 +28,8 @@ src/eval/reports/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Chainlit runtime artifacts
+# .files/ is where Chainlit persists the content of every cl.Text element it
+# has ever sent -- one directory per session, regenerated on demand.
+.files/

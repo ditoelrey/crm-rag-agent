@@ -16,11 +16,24 @@
      button[id^="starter-"]     each starter; the id prefix is generated
    =========================================================================== */
 
-/* Chainlit's own wordmark, replaced by the slogan. To use your own logo
-   instead, drop public/logo_light.png and public/logo_dark.png in place and
-   delete this rule. */
+/* The logo. Chainlit serves /logo?theme=… from public/logo_{light,dark}.* --
+   dropping those files in is the whole override; no config entry exists for it.
+   order:-1 puts the image ahead of the ::before slogan, which is otherwise the
+   container's first child, so the result reads logo -> slogan -> starters. */
 .welcome-screen img.logo {
-  display: none;
+  order: -1;
+  width: auto;
+  max-width: 260px;
+  height: auto;
+  margin-bottom: 1rem;
+}
+
+/* The mark is dark navy on transparent, which is close to invisible on the
+   dark theme. Inverting to white keeps it legible; delete this block if you
+   supply a separate light-on-dark file as public/logo_dark.png. */
+html.dark .welcome-screen img.logo,
+[data-theme="dark"] .welcome-screen img.logo {
+  filter: brightness(0) invert(1);
 }
 
 .welcome-screen::before {
@@ -32,6 +45,56 @@
   line-height: 1.3;
   letter-spacing: -0.01em;
   margin-bottom: 0.75rem;
+}
+
+/* ===========================================================================
+   Header mark, top left, ahead of the new-chat button.
+
+   Chainlit 2.11 has no header logo slot -- the only logo it renders is the
+   big centred one on the empty-thread screen. Verified against the live DOM:
+   the top-left corner holds BUTTON#new-chat-button and nothing else.
+
+   So the mark is generated content on the button's own parent, which puts it
+   before the button in flow order (logo, then new chat -- the arrangement
+   ChatGPT and Gemini use). It is attached to the PARENT, not the button, so
+   clicking the logo does not start a new chat.
+
+   It reuses Chainlit's /logo route, so it stays in sync with whatever
+   public/logo_{light,dark}.* holds -- one file to change, not two.
+   =========================================================================== */
+div:has(> #new-chat-button)::before {
+  content: "";
+  display: inline-block;
+  width: 104px;
+  height: 30px;
+  margin-right: 0.5rem;
+  vertical-align: middle;
+  background: url("/logo?theme=dark") left center / contain no-repeat;
+}
+
+/* Same inversion as the welcome logo: the mark is navy on transparent. */
+html.dark div:has(> #new-chat-button)::before,
+[data-theme="dark"] div:has(> #new-chat-button)::before {
+  filter: brightness(0) invert(1);
+}
+
+/* ===========================================================================
+   The source panel is hidden unless the user opened it.
+
+   Chainlit opens a display="side" element by itself whenever a message
+   carrying elements arrives, and exposes no way to turn that off. Rather than
+   racing it in JavaScript -- which fails on answers with several sources --
+   the panel is simply not visible without `crm-src-open` on <body>, and
+   public/script.js adds that class only on a click of a citation link.
+
+   Two selectors, because Chainlit renders the source view differently by
+   width: a fixed dialog on narrow screens, and a flex COLUMN beside the chat
+   on wide ones. Hiding only the dialog leaves an empty 560px gutter with a
+   scrollbar, which is what the column reserves for itself.
+   =========================================================================== */
+body:not(.crm-src-open) div[class*="fixed"]:has(#side-view-title),
+body:not(.crm-src-open) div:has(> aside > div > #side-view-title) {
+  display: none !important;
 }
 
 /* Starters: one per row, flush with the composer's left edge.

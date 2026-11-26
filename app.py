@@ -22,7 +22,7 @@ from functools import partial
 
 import chainlit as cl
 
-from ui import backend, render
+from ui import backend, render, tracing
 from ui.tracing import traced_dispatch, traced_retriever
 
 @cl.set_starters
@@ -74,6 +74,13 @@ async def on_message(message: cl.Message):
                                  "Погледнете го логот на серверот.").send()
         return
 
+    # The assistant message is created BEFORE the work starts, so the running
+    # commentary appears where the answer will appear -- above the steps, which
+    # Chainlit always renders after the assistant slot it reserved on send.
+    reply = cl.Message(content="⏳ Пребарувам…")
+    await reply.send()
+    tracing.STATUS.set(reply)
+
     try:
         # One worker thread owns the index, so turns are serialised and every
         # sqlite handle is touched by the thread that opened it.
@@ -81,18 +88,17 @@ async def on_message(message: cl.Message):
     except Exception as exc:
         # A dead integration must be visible, not narrated around -- the same
         # rule _run_tool applies inside the agent.
-        await cl.Message(
-            content=f"⛔ Барањето не успеа: `{type(exc).__name__}: {exc}`"
-        ).send()
+        reply.content = f"⛔ Барањето не успеа: `{type(exc).__name__}: {exc}`"
+        await reply.update()
         raise
+    finally:
+        tracing.STATUS.set(None)
 
     # The raw chunk_ids in the prose are replaced by [Извор 1], [Извор 2] ...
     # and each one becomes a side panel. Chainlit links an element wherever its
     # NAME appears in the message, and the name is the marker itself, so the
     # inline markers are the links. The ids stay visible under Извори.
     body, sources = render.prepare(answer)
-    elements = [cl.Text(name=name, content=content, display="side")
-                for name, content in sources]
 
     if answer.asked_for_clarification:
         # Worth its own marker: this turn never reached the model. The
@@ -100,4 +106,12 @@ async def on_message(message: cl.Message):
         # reports zero tokens.
         body = "❓ **Потребно е појаснување**\n\n" + body
 
-    await cl.Message(content=body, elements=elements).send()
+    # Side elements, as before: clicking [Извор N] in the text opens that
+    # source's panel. Chainlit ALSO opens the last one by itself on send --
+    # measured, and not suppressed by display mode, element naming, or
+    # [UI] default_sidebar_state. public/script.js closes that automatic one
+    # and leaves clicks alone; see the comment at the top of that file.
+    reply.content = body
+    reply.elements = [cl.Text(name=name, content=content, display="side")
+                      for name, content in sources]
+    await reply.update()

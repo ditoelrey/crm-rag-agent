@@ -83,8 +83,8 @@ USE_FIXTURES = os.environ.get("CRM_UI_FIXTURES") == "1"
 #           one, so the check passes instead of being switched off.
 #
 #   qdrant  the local store is single-process and not written for concurrent
-#           readers. max_workers=1 serialises turns for free, which is what the
-#           old TURN_LOCK did by hand.
+#           readers. max_workers=1 serialises turns for free, so no lock is
+#           needed anywhere else.
 #
 # The alternative was passing check_same_thread=False into src/. That is a
 # change to the backend for the convenience of a UI, and it trades a loud error
